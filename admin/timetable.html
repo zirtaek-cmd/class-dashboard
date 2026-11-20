@@ -161,6 +161,13 @@
   .tt-table td.slot.dim { opacity: 0.55; }
   .tt-table td.slot.clickable { cursor: pointer; }
   .tt-table td.slot.clickable:hover { border-color: var(--color-ink); }
+  /* 결보강 계획서에 담은 칸: 빠지는 내 수업(빗금) / 교체로 내가 들어갈 칸(파랑) */
+  .tt-table td.slot.planned-out { background: repeating-linear-gradient(135deg, #f3f4f6 0 6px, #e5e7eb 6px 8px); border-color: #9ca3af; }
+  .tt-table td.slot.planned-out .lesson .main { text-decoration: line-through; color: #4b5563; }
+  .tt-table td.slot.planned-in { border-color: var(--color-ink); }
+  .plan-hint { display: block; font-size: 0.72rem; font-weight: 700; color: #374151; }
+  .lesson.planned { background: var(--color-moved); border-radius: 8px; padding: 3px 6px; margin: -2px -2px 0; }
+  .lesson.planned .note { color: var(--color-ink); font-weight: 600; }
   .tt-table td.slot.selected { background: var(--color-selected); border-color: var(--color-selected-line); }
   .tt-table td.slot.target { background: var(--color-target); border-color: var(--color-target-line); }
   .tt-table td.slot.out { background: #fef2f2; border-color: #f87171; }
@@ -198,7 +205,44 @@
   }
 
   /* 오른쪽: 교체 후보 */
-  #swap-section { position: sticky; top: 16px; }
+  .right-col {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    min-width: 0;
+    position: sticky;
+    top: 16px;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+  }
+  /* 결보강 계획서 */
+  #plan-section { border: 2px solid var(--color-ink); }
+  .plan-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+  .plan-head h2 { margin: 0; }
+  #plan-count { font-size: 0.85rem; color: #4338ca; font-weight: 700; }
+  .plan-fields { display: grid; grid-template-columns: 76px 1fr; gap: 8px 10px; align-items: center; font-size: 0.9rem; margin-bottom: 14px; }
+  .plan-fields .lbl { color: var(--color-text-muted); font-weight: 600; font-size: 0.82rem; }
+  .plan-fields .auto { color: var(--color-text-muted); font-size: 0.8rem; }
+  #plan-reason { padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 10px; font-size: 0.9rem; font-family: inherit; width: 100%; }
+  .prow { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr) 36px; gap: 8px; align-items: center; font-size: 0.85rem; padding: 8px 0; border-top: 1px solid var(--color-border); }
+  .prow.head { font-size: 0.75rem; color: var(--color-text-muted); font-weight: 700; border-top: none; padding-top: 0; }
+  .prow .s { display: block; color: var(--color-text-muted); font-size: 0.78rem; }
+  .prow .conflict { display: block; color: #b91c1c; font-size: 0.74rem; font-weight: 700; }
+  .prow-del { width: 36px; height: 36px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-surface); color: var(--color-text-muted); display: flex; align-items: center; justify-content: center; }
+  .prow-del:hover { border-color: #b91c1c; color: #b91c1c; }
+  #plan-empty { color: var(--color-text-muted); font-size: 0.88rem; line-height: 1.6; }
+  .plan-foot { display: flex; align-items: center; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .plan-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 16px; border-radius: 999px; font-size: 0.9rem; font-weight: 700; border: 1px solid var(--color-border); background: var(--color-surface); color: #374151; }
+  .plan-btn.primary { background: #4f46e5; color: #fff; border-color: #4f46e5; }
+  .plan-btn:disabled { opacity: 0.45; cursor: default; }
+  .plan-btn.danger { border-color: #b91c1c; color: #b91c1c; }
+  #plan-note { margin-left: auto; font-size: 0.78rem; color: var(--color-text-muted); }
+  #plan-note.warn { color: #b91c1c; font-weight: 600; }
+  .cand { display: flex; align-items: center; gap: 10px; }
+  .cand .cand-txt { flex: 1; min-width: 0; }
+  .add-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1.5px solid #4f46e5; background: var(--color-surface); color: #4338ca; font-weight: 700; font-size: 0.85rem; flex-shrink: 0; }
+  .add-btn:hover { background: #4f46e5; color: #fff; }
+  #swap-reason.ok { color: #4338ca; }
   #swap-empty { color: var(--color-text-muted); font-size: 0.95rem; line-height: 1.6; }
   #swap-selected {
     background: var(--color-selected);
@@ -237,6 +281,7 @@
 
   @media (max-width: 960px) {
     .tt-grid { grid-template-columns: 1fr; }
+    .right-col { position: static; max-height: none; overflow: visible; }
   }
 </style>
 </head>
@@ -276,6 +321,8 @@
         <span><i style="background:var(--color-bg);border:1px solid var(--color-border)"></i><s>사라진 수업</s></span>
         <span><i style="background:var(--color-selected)"></i>선택한 수업</span>
         <span><i style="background:var(--color-target)"></i>교체하면 내가 들어갈 시간</span>
+        <span><i style="background:repeating-linear-gradient(135deg,#f3f4f6 0 3px,#d1d5db 3px 4px)"></i>계획서에 담은 결강</span>
+        <span><i style="background:var(--color-moved);border:1px solid var(--color-ink)"></i>담은 교체로 내가 들어갈 수업</span>
       </div>
       <div class="swap-note">나이스 시간표는 하루에 한 번, 아침 전에 새로 들어옵니다. 오늘 나이스에서 바꾼 시간표는 내일부터 이 화면에 보입니다. 오늘 수업을 오늘 바꾼 것은 새로고침해도 오늘 화면에는 나오지 않습니다.</div>
     </section>
@@ -291,6 +338,22 @@
     </section>
     </div>
 
+    <div class="right-col">
+    <section id="plan-section">
+      <div class="plan-head"><h2>결보강 계획서</h2><span id="plan-count"></span></div>
+      <div class="plan-fields">
+        <span class="lbl">기간</span><span id="plan-period"></span>
+        <span class="lbl">결강 교사</span><span id="plan-teacher"></span>
+        <label class="lbl" for="plan-reason">결강 사유</label><input id="plan-reason" type="text" placeholder="예: 교과 연수 참석" autocomplete="off">
+      </div>
+      <div id="plan-rows"></div>
+      <div class="plan-foot">
+        <button class="plan-btn primary" id="plan-download"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M4.5 6.5L8 10l3.5-3.5M3 13h10"/></svg><span>결보강일지 내려받기</span></button>
+        <button class="plan-btn" id="plan-clear">비우기</button>
+        <span id="plan-note"></span>
+      </div>
+    </section>
+
     <section id="swap-section">
       <h2>시간표 교체 후보</h2>
       <div id="swap-empty">왼쪽 시간표에서 바꾸고 싶은 수업을 누르세요.<br>같은 반을 가르치는 선생님 중 서로 빈 시간이 맞는 수업을 찾아 드립니다.</div>
@@ -303,9 +366,11 @@
       </div>
       <div class="swap-note">
         후보를 찾아 보여주기만 합니다. 실제 교체는 교육과정부에서 나이스에 입력하면 다음 날부터 왼쪽 시간표에 반영됩니다.<br>
-        겸임·강사 선생님과 주제·진탐·동아리·스포츠클럽(스클)·창진 수업, 시험일·휴일은 후보에서 제외합니다.
+        겸임·강사 선생님과 주제·진탐·동아리·스포츠클럽(스클)·창진 수업, 시험일·휴일은 후보에서 제외합니다.<br>
+        [담기]를 누르면 위 결보강 계획서에 한 줄씩 쌓이고, 담은 교체로 내가 들어가게 된 시간은 다음 후보에서 빠집니다.
       </div>
     </section>
+    </div>
   </div>
 </div>
 
@@ -332,6 +397,15 @@
     activeLesson,
     findSwapCandidates,
   } from "./timetable-logic.js";
+  import {
+    buildHwpx,
+    periodText,
+    spacedName,
+    sortItems,
+    formSubject,
+    formClass,
+    fileName,
+  } from "./gyeolbogang.js";
 
   const ALLOWED_DOMAIN = "@ai.jne.kr";
   const NEIS_KEY = "df0637bd4e434069b21d160875ff44bd";
@@ -384,6 +458,26 @@
   let extraWeeks = {}; // offset → { weekYmds, dayStatus, week } | "loading" | "error"
   const dowName = (ymd) => DAYS[(new Date(Number(ymd.slice(0, 4)), Number(ymd.slice(4, 6)) - 1, Number(ymd.slice(6, 8))).getDay() + 6) % 7];
   const weekYmdsAt = (offset) => [0, 1, 2, 3, 4].map((i) => ymdOf(addDays(currentMonday, offset * 7 + i)));
+
+  // ── 결보강 계획서 (담은 교체 목록, 선생님별로 이 브라우저에 저장) ──
+  // item: { ymd, per, cls, subj (내 수업), teacher, pYmd, pPer, pSubj (상대 수업 = 추후보강 때 내가 들어갈 칸) }
+  const PLAN_PREFIX = "tt-plan:";
+  let plan = { items: [], reason: "" };
+  function loadPlan() {
+    plan = { items: [], reason: "" };
+    if (!me) return;
+    try {
+      const saved = JSON.parse(localStorage.getItem(PLAN_PREFIX + me) || "null");
+      if (saved && Array.isArray(saved.items)) plan = { items: saved.items, reason: saved.reason || "" };
+    } catch (err) {}
+  }
+  function savePlan() {
+    if (!me) return;
+    try { localStorage.setItem(PLAN_PREFIX + me, JSON.stringify(plan)); } catch (err) {}
+  }
+  const planOut = (ymd, per) => plan.items.find((i) => i.ymd === ymd && i.per === per);
+  const planIn = (ymd, per) => plan.items.find((i) => i.pYmd === ymd && i.pPer === per);
+  const slotText = (ymd, per) => `${mmdd(ymd)}(${dowName(ymd)}) ${per}교시`;
 
   // ── 로그인 ──
   $("login-btn").addEventListener("click", () => {
@@ -438,12 +532,16 @@
     select.innerHTML = (me ? "" : `<option value="">선생님 이름 선택</option>`) +
       base.teachers.map((t) => `<option value="${esc(t.name)}">${esc(t.label)}</option>`).join("");
     if (me) select.value = me;
+    loadPlan();
+    renderPlan();
   }
 
   $("teacher-select").addEventListener("change", (e) => {
     me = e.target.value || null;
     try { localStorage.setItem(TEACHER_KEY, me ?? ""); } catch (err) {}
     selected = null;
+    loadPlan();
+    renderPlan();
     render();
   });
 
@@ -635,12 +733,26 @@
           classes.push("out");
           hint = `<span class="out-hint">교체하면 빠짐</span>`;
         }
+        let planned = "";
+        if (clickable) {
+          const po = planOut(ymd, per);
+          const pi = planIn(ymd, per);
+          if (po) {
+            classes.push("planned-out");
+            hint = `<span class="plan-hint">담음 → ${esc(po.teacher)} · ${esc(formSubject(po.pSubj))}</span>`;
+          }
+          if (pi) {
+            classes.push("planned-in");
+            planned = `<div class="lesson planned"><span class="main"><span class="cls">${esc(pi.cls)}</span>${esc(pi.subj)}</span>` +
+              `<span class="note">담음 ← ${esc(pi.teacher)} 자리</span></div>`;
+          }
+        }
         if (same(into, ymd, per)) {
           classes.push("target");
           hint = `<span class="target-hint">교체하면 여기로 · ${esc(into.cls)} ${esc(into.subj)}</span>`;
         }
         html += `<td class="${classes.join(" ")}" data-ymd="${ymd}" data-per="${per}">` + hint +
-          cells.map((c) => lessonHtml(c, weekYmds)).join("") + `</td>`;
+          cells.map((c) => lessonHtml(c, weekYmds)).join("") + planned + `</td>`;
       });
       html += `</tr>`;
     }
@@ -760,6 +872,19 @@
       `선택: ${mmdd(ymd)}(${dayName(ymd, weekYmds)}) ${per}교시 · ${lesson.cls} ${lesson.subj}`;
 
     renderSwapWeeks();
+    const reasonEl = $("swap-reason");
+    reasonEl.classList.remove("ok");
+    // 이미 계획서에 담은 수업이면 후보 대신 담은 내용을 보여 준다
+    const done = planOut(ymd, per);
+    if (done) {
+      reasonEl.hidden = false;
+      reasonEl.classList.add("ok");
+      reasonEl.textContent = `계획서에 담은 수업입니다: ${done.teacher} 선생님이 들어오고, 나는 ${slotText(done.pYmd, done.pPer)}에 들어갑니다. ` +
+        `다른 수업을 누르거나, 빼려면 계획서에서 ✕를 누르세요.`;
+      $("swap-count").textContent = "";
+      $("swap-list").innerHTML = "";
+      return;
+    }
     const offsets = [...swapWeeks].sort();
     const targets = [];
     const pending = [];
@@ -773,6 +898,8 @@
       else targets.push({ week: w.week, dayStatus: w.dayStatus, offset: o });
     });
     const res = findSwapCandidates(base, week, dayStatus, me, ymd, per, todayYmd, targets);
+    // 담은 교체로 내가 이미 들어가기로 한 시간은 후보에서 뺀다
+    if (res.candidates) res.candidates = res.candidates.filter((c) => !planIn(c.ymd, c.per));
     const reason = $("swap-reason");
     const list = $("swap-list");
     if (res.reason) {
@@ -788,7 +915,7 @@
     if (pending.length) notes.push(`${pending.join("·")} 불러오는 중…`);
     if (failed.length) notes.push(`${failed.join("·")} 나이스를 불러오지 못했습니다`);
     $("swap-count").textContent = (res.candidates.length
-      ? `교체 가능한 수업 ${res.candidates.length}개 (${anyUnverified ? "나이스 미등록 날은 기본 시간표 기준" : "실제 시간표 기준"})`
+      ? `교체 가능한 수업 ${res.candidates.length}개 (${anyUnverified ? "나이스 미등록 날은 기본 시간표 기준" : "실제 시간표 기준"}${plan.items.length ? " · 담은 교체 반영" : ""})`
       : "") + (notes.length ? ` ${notes.join(" · ")}` : "");
     if (!targets.length) {
       list.innerHTML = pending.length || failed.length ? "" :
@@ -808,11 +935,11 @@
       const heavy = c.runAfter >= 4 && c.runAfter > c.runBefore;
       const runText = c.runAfter > c.runBefore ? ` · 상대 ${c.runAfter}시간 연강` : "";
       const unverified = c.unverified ? `<div class="unverified">나이스 미등록 — 기본 시간표 기준이라 실제와 다를 수 있음</div>` : "";
-      return `<div class="cand" data-i="${i}">
+      return `<div class="cand" data-i="${i}"><div class="cand-txt">
         <div>${weekTag}<span class="who">${esc(c.teacher)}</span> · <span class="when">${theirSlot}</span> · ${esc(c.cls)} ${esc(c.subj)}</div>
         <div class="detail">나는 ${theirSlot}로, ${esc(c.teacher)} 선생님은 ${mySlot}로<span${heavy ? ' style="color:#b91c1c;font-weight:700"' : ""}>${runText}</span></div>
         ${unverified}
-      </div>`;
+      </div><button class="add-btn" type="button" title="결보강 계획서에 담기"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 2v10M2 7h10"/></svg>담기</button></div>`;
     }).join("");
     // 마우스를 올리면 잠깐, 누르면 고정해서 왼쪽에 들어갈 시간 + 상대 시간표 표시
     let pinned = null;
@@ -827,8 +954,143 @@
         showPinned();
         showPartner(pinned);
       });
+      el.querySelector(".add-btn").addEventListener("click", (e) => {
+        e.stopPropagation();
+        addToPlan(c, res.lesson);
+      });
     });
   }
+
+  // ── 결보강 계획서 ──
+  function addToPlan(c, lesson) {
+    if (!selected || !lesson) return;
+    const { ymd, per } = selected;
+    if (planOut(ymd, per) || planIn(c.ymd, c.per)) return;
+    plan.items.push({
+      ymd, per, cls: lesson.cls, subj: lesson.subj,
+      teacher: c.teacher, pYmd: c.ymd, pPer: c.per, pSubj: c.subj,
+    });
+    savePlan();
+    renderPlan();
+    render();
+  }
+
+  function removeFromPlan(ymd, per) {
+    plan.items = plan.items.filter((i) => !(i.ymd === ymd && i.per === per));
+    savePlan();
+    renderPlan();
+    render();
+  }
+
+  function renderPlan() {
+    const items = sortItems(plan.items);
+    $("plan-count").textContent = items.length ? `${items.length}건 담음` : "";
+    $("plan-period").innerHTML = items.length
+      ? esc(periodText(items.map((i) => i.ymd)))
+      : `<span class="auto">담은 결강 날짜로 자동</span>`;
+    $("plan-teacher").textContent = me ? spacedName(me) : "";
+    const reasonInput = $("plan-reason");
+    if (document.activeElement !== reasonInput) reasonInput.value = plan.reason;
+    if (!items.length) {
+      $("plan-rows").innerHTML = `<div id="plan-empty">교체 후보 옆 [담기]를 누르면 여기에 한 줄씩 쌓입니다.<br>다 담은 뒤 [결보강일지 내려받기]를 누르면 한글 파일로 받아집니다.</div>`;
+    } else {
+      $("plan-rows").innerHTML = `<div class="prow head"><span>결강</span><span>보강</span><span>추후보강</span><span></span></div>` +
+        items.map((it) => {
+          // 오래 두었다가 겹치게 된 경우만 경고 (담을 때는 막는다)
+          const clash = items.some((o) => o !== it && o.pYmd === it.pYmd && o.pPer === it.pPer)
+            ? `<span class="conflict">이 시간에 두 번 들어가게 됨</span>` : "";
+          return `<div class="prow">
+            <span>${esc(slotText(it.ymd, it.per))}<span class="s">${esc(formClass(it.cls))} ${esc(formSubject(it.subj))}</span></span>
+            <span>${esc(formSubject(it.pSubj))} · ${esc(it.teacher)}</span>
+            <span>${esc(slotText(it.pYmd, it.pPer))}${clash}</span>
+            <button class="prow-del" type="button" data-ymd="${it.ymd}" data-per="${it.per}" aria-label="계획서에서 빼기" title="빼기"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8"/></svg></button>
+          </div>`;
+        }).join("");
+    }
+    $("plan-download").disabled = !items.length;
+    $("plan-clear").disabled = !items.length;
+    const note = $("plan-note");
+    note.classList.remove("warn");
+    note.textContent = !items.length ? "" : items.length <= 8 ? `양식 8줄 중 ${items.length}줄` : `${items.length}줄 · 양식보다 많아 줄을 늘려 만듭니다`;
+  }
+
+  $("plan-rows").addEventListener("click", (e) => {
+    const btn = e.target.closest(".prow-del");
+    if (btn) removeFromPlan(btn.dataset.ymd, btn.dataset.per);
+  });
+
+  $("plan-reason").addEventListener("input", (e) => {
+    plan.reason = e.target.value;
+    savePlan();
+  });
+
+  // [비우기]는 한 번 더 눌러야 비운다 (실수 방지)
+  let clearTimer = null;
+  $("plan-clear").addEventListener("click", (e) => {
+    const btn = e.currentTarget;
+    if (!btn.classList.contains("danger")) {
+      btn.classList.add("danger");
+      btn.textContent = "한 번 더 누르면 비움";
+      clearTimer = setTimeout(() => { btn.classList.remove("danger"); btn.textContent = "비우기"; }, 3000);
+      return;
+    }
+    clearTimeout(clearTimer);
+    btn.classList.remove("danger");
+    btn.textContent = "비우기";
+    plan = { items: [], reason: "" };
+    savePlan();
+    renderPlan();
+    render();
+  });
+
+  let jszipLoading = null;
+  function loadJSZip() {
+    if (window.JSZip) return Promise.resolve(window.JSZip);
+    jszipLoading ??= new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
+      s.onload = () => resolve(window.JSZip);
+      s.onerror = () => { jszipLoading = null; reject(new Error("JSZip을 불러오지 못했습니다")); };
+      document.head.appendChild(s);
+    });
+    return jszipLoading;
+  }
+
+  $("plan-download").addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    const label = btn.querySelector("span");
+    const note = $("plan-note");
+    if (!plan.items.length || !me) return;
+    btn.disabled = true;
+    label.textContent = "만드는 중…";
+    try {
+      const [JSZip, template] = await Promise.all([
+        loadJSZip(),
+        fetch("./gyeolbogang-template.hwpx", { cache: "no-cache" }).then((r) => {
+          if (!r.ok) throw new Error("양식 파일을 불러오지 못했습니다");
+          return r.arrayBuffer();
+        }),
+      ]);
+      const data = { teacher: me, reason: plan.reason.trim(), items: plan.items };
+      const bytes = await buildHwpx(JSZip, template, data);
+      const url = URL.createObjectURL(new Blob([bytes], { type: "application/hwp+zip" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fileName(data);
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      renderPlan();
+    } catch (err) {
+      note.classList.add("warn");
+      note.textContent = `계획서를 만들지 못했습니다. 잠시 후 다시 눌러 주세요. (${err.message})`;
+    } finally {
+      label.textContent = "결보강일지 내려받기";
+      btn.disabled = !plan.items.length;
+    }
+  });
+  renderPlan();
 
   // ── 기본 시간표 올리기 (tools/timetable_pdf_to_json.py로 만든 JSON) ──
   $("upload-btn").addEventListener("click", () => $("upload-input").click());
