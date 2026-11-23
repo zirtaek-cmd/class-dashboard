@@ -301,7 +301,7 @@ async function fetchTimetable(classId) {
 }
 
 async function fetchWeather() {
-  const container = document.querySelector("#weather-time .weather-half");
+  const container = document.querySelector("#weather-time .weather-line");
   try {
     const cached = JSON.parse(localStorage.getItem(WEATHER_CACHE_KEY) || "null");
     if (cached && cached.data?.main && Date.now() - cached.fetchedAt < WEATHER_CACHE_MS) {
@@ -315,7 +315,7 @@ async function fetchWeather() {
     localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify({ fetchedAt: Date.now(), data }));
     renderWeather(container, data);
   } catch (err) {
-    container.textContent = "날씨 정보를 불러오지 못했습니다.";
+    container.textContent = "날씨 정보 없음";
   }
 }
 
@@ -373,7 +373,7 @@ function renderWeather(container, data) {
   const temp = Math.round(data.main.temp);
   const main = data.weather?.[0]?.main;
   const label = weatherMainKo(main);
-  container.innerHTML = `<div class="weather-icon">${weatherIconSvg(main)}</div><div class="weather-text"><div>${temp}°C</div><div>${label}</div></div>`;
+  container.innerHTML = `<div class="weather-icon">${weatherIconSvg(main)}</div><span>${label} ${temp}°C</span>`;
 }
 
 const WEEKDAYS_KO = ["일", "월", "화", "수", "목", "금", "토"];
