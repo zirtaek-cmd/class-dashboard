@@ -245,12 +245,26 @@ display: flex;
 flex-direction: column;
 box-shadow: 0 24px 64px rgba(0,0,0,.4);
 }
-#board-modal-box img {
-width: 100%;
+#board-modal-stage {
 flex: 1 1 auto;
 min-height: 0;
-object-fit: contain;
+position: relative;
+overflow: hidden;
 background: #000;
+touch-action: none;
+cursor: zoom-in;
+}
+#board-modal-stage.zoomed { cursor: grab; }
+#board-modal-stage.dragging { cursor: grabbing; }
+#board-modal-box img {
+position: absolute;
+inset: 0;
+width: 100%;
+height: 100%;
+object-fit: contain;
+transform-origin: 0 0;
+user-select: none;
+-webkit-user-drag: none;
 }
 #board-modal-title-row {
 display: flex;
@@ -561,7 +575,7 @@ transition: transform .3s;
 <h3 id="board-modal-title"></h3>
 <button id="board-modal-close">✕</button>
 </div>
-<img id="board-modal-img" alt="확대 이미지">
+<div id="board-modal-stage"><img id="board-modal-img" alt="확대 이미지" draggable="false"></div>
 </div>
 </div>
 

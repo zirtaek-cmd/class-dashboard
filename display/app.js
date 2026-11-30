@@ -575,10 +575,127 @@ function openBoardModal(post) {
   document.getElementById("board-modal-img").src = post.imageData;
   document.getElementById("board-modal-title").textContent = post.title;
   document.getElementById("board-modal-overlay").hidden = false;
+  resetBoardZoom();
 }
 
 function closeBoardModal() {
   document.getElementById("board-modal-overlay").hidden = true;
+  resetBoardZoom();
+}
+
+// 게시판 사진 팝업 확대: 휠(마우스 위치 중심) · 두 손가락 벌리기 · 끌어서 옮기기 · 두 번 눌러 원래 크기
+const BOARD_ZOOM_MAX = 6;
+const boardZoom = { s: 1, x: 0, y: 0 };
+let resetBoardZoom = () => {};
+
+function initBoardZoom() {
+  const stage = document.getElementById("board-modal-stage");
+  const img = document.getElementById("board-modal-img");
+  const pointers = new Map();
+  let pinch = null;
+  let drag = null;
+  let lastTap = { t: 0, x: 0, y: 0 };
+
+  function apply() {
+    const w = stage.clientWidth;
+    const h = stage.clientHeight;
+    boardZoom.s = Math.min(BOARD_ZOOM_MAX, Math.max(1, boardZoom.s));
+    boardZoom.x = Math.min(0, Math.max(w * (1 - boardZoom.s), boardZoom.x));
+    boardZoom.y = Math.min(0, Math.max(h * (1 - boardZoom.s), boardZoom.y));
+    img.style.transform = `translate(${boardZoom.x}px, ${boardZoom.y}px) scale(${boardZoom.s})`;
+    stage.classList.toggle("zoomed", boardZoom.s > 1.001);
+  }
+
+  function zoomAt(px, py, ns) {
+    ns = Math.min(BOARD_ZOOM_MAX, Math.max(1, ns));
+    const k = ns / boardZoom.s;
+    boardZoom.x = px - (px - boardZoom.x) * k;
+    boardZoom.y = py - (py - boardZoom.y) * k;
+    boardZoom.s = ns;
+    apply();
+  }
+
+  function local(e) {
+    const r = stage.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  resetBoardZoom = () => {
+    boardZoom.s = 1; boardZoom.x = 0; boardZoom.y = 0;
+    pointers.clear(); pinch = null; drag = null;
+    stage.classList.remove("dragging");
+    apply();
+  };
+
+  stage.addEventListener("wheel", (e) => {
+    e.preventDefault(); // Ctrl+휠이 화면 전체를 키우지 않고 사진만 키우도록
+    const p = local(e);
+    // 마우스 휠 한 칸 ≈ 1.16배. 트랙패드 핀치(ctrlKey + 작은 delta)는 더 민감하게
+    const step = e.ctrlKey && Math.abs(e.deltaY) < 50 ? 0.01 : 0.0015;
+    const dy = Math.max(-150, Math.min(150, e.deltaY));
+    zoomAt(p.x, p.y, boardZoom.s * Math.exp(-dy * step));
+  }, { passive: false });
+
+  stage.addEventListener("pointerdown", (e) => {
+    try { stage.setPointerCapture(e.pointerId); } catch (_) { /* 합성 이벤트 등 */ }
+    const p = local(e);
+    pointers.set(e.pointerId, p);
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, s: boardZoom.s };
+      drag = null;
+    } else if (pointers.size === 1) {
+      drag = { x: p.x, y: p.y, ox: boardZoom.x, oy: boardZoom.y, sx: p.x, sy: p.y, moved: false };
+    }
+  });
+
+  stage.addEventListener("pointermove", (e) => {
+    if (!pointers.has(e.pointerId)) return;
+    const p = local(e);
+    pointers.set(e.pointerId, p);
+    if (pinch && pointers.size >= 2) {
+      const [a, b] = [...pointers.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+      zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, pinch.s * (d / pinch.d));
+    } else if (drag) {
+      if (Math.hypot(p.x - drag.sx, p.y - drag.sy) > 6) drag.moved = true;
+      if (boardZoom.s > 1) {
+        boardZoom.x = drag.ox + (p.x - drag.x);
+        boardZoom.y = drag.oy + (p.y - drag.y);
+        stage.classList.add("dragging");
+        apply();
+      }
+    }
+  });
+
+  function end(e) {
+    if (!pointers.has(e.pointerId)) return;
+    const p = local(e);
+    const wasTap = drag && !drag.moved && !pinch && pointers.size === 1;
+    pointers.delete(e.pointerId);
+    stage.classList.remove("dragging");
+    if (pointers.size < 2) pinch = null;
+    if (pointers.size === 1) {
+      // 손가락 하나 남으면 거기서부터 이어서 끌기
+      const [q] = [...pointers.values()];
+      drag = { x: q.x, y: q.y, ox: boardZoom.x, oy: boardZoom.y, sx: q.x, sy: q.y, moved: true };
+    } else {
+      drag = null;
+    }
+    if (wasTap && e.type === "pointerup") {
+      const now = performance.now();
+      if (now - lastTap.t < 350 && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < 40) {
+        if (boardZoom.s > 1.001) resetBoardZoom();
+        else zoomAt(p.x, p.y, 2.5);
+        lastTap.t = 0;
+      } else {
+        lastTap = { t: now, x: p.x, y: p.y };
+      }
+    }
+  }
+  stage.addEventListener("pointerup", end);
+  stage.addEventListener("pointercancel", end);
+  window.addEventListener("resize", apply);
 }
 
 function initBoardModal() {
@@ -586,6 +703,7 @@ function initBoardModal() {
   document.getElementById("board-modal-overlay").addEventListener("click", (e) => {
     if (e.target.id === "board-modal-overlay") closeBoardModal();
   });
+  initBoardZoom();
 }
 
 function subscribeBoard(classId) {
