@@ -166,3 +166,62 @@ class-dashboard/
   2. 11개 반 스마트칠판 북마크/PWA 주소 변경 및 반 1회 재선택 (`localStorage`는 도메인별 저장)
   3. 교사 관리자 페이지 새 주소 안내
   4. 외부 연동(교무수첩 등)의 `makeupUrl` · `dashboardUrl` · `timetableUrl` 갱신
+
+---
+
+## 9. 2027학년도 1학기 개편 계획 및 기능 재도입 가이드
+
+### ① 내년(2027학년도) 1학기 개편 방향 (순수 대시보드 전환)
+- **2026학년도 2학기가 끝날 때까지는 현재 기능을 그대로 유지**합니다.
+- 2027학년도 1학기부터는 후임 담당자가 이어받아 관리하기 쉽도록, 유지보수 난이도가 높은 **시간표 확인 · 결보강일지 · 주간시간표 PDF 변환 기능을 제거하고 순수 대시보드 기능만 유지**합니다.
+
+**제거 대상 체크리스트 (2027학년도 1학기 개편 시 실행)**
+1. **삭제 전 커밋 해시 기록**: 삭제 작업 직전의 커밋 해시를 아래 ②번 복원 가이드에 먼저 기록·커밋합니다.
+2. **파일 삭제**:
+   - `admin/timetable.html`, `admin/timetable-logic.js`
+   - `admin/gyeolbogang.js`, `admin/gyeolbogang-template.hwpx`
+   - `tools/timetable_pdf_to_json.py` (및 빈 `tools/` 폴더)
+3. **연결 제거**:
+   - `admin/index.html` 헤더의 `[시간표 확인]` 버튼(`#open-timetable-btn`), 관련 CSS 및 클릭 핸들러 제거
+4. **Firestore 정리**:
+   - Firebase 콘솔에서 기존 `timetable/base` 문서(교사 실명 포함) 삭제
+   - `firestore.rules`의 `match /timetable/{docId}` 규칙 제거 후 Firebase 콘솔 또는 CLI로 재배포
+5. **문서 정리**:
+   - `AGENTS.md`, `CLAUDE.md`, `HANDOVER.md`의 운영 안내를 순수 대시보드 기준으로 정리 *(아래 ②번 재도입 가이드는 유지)*
+
+**개편 후 남는 2027학년도 1학기 재설정 4가지**
+1. `data/regular-timetable.json`: 새 학기 반별 정규 시간표로 교체 *(칠판 시간표·변경 과목 빨간색 강조에 사용)*
+2. `data/makeup-timetable.json`: 2026년 보정 내역 정리 후 `{}`로 초기화
+3. 학급 수 변동 시에만 `display/index.html`, `admin/index.html`(`GRADE_CLASS_COUNTS` 포함) 반 버튼 수정
+4. 관리자 페이지에서 지난 학기 공지(`notices`) · 게시판(`boards`) 정리
+
+---
+
+### ② 시간표 확인 · 결보강일지 기능 재도입(복원) 가이드
+- **제거 사유**: 주간시간표 PDF 표 추출, 나이스 과목명 매핑·추정, 한글 `.hwpx` 내부 XML 치환이 결합되어 있어 담당자가 바뀌면 유지보수 부담이 크므로 일시 제외합니다. 추후 역량이 축적된 인수인계자가 기능을 다시 살릴 수 있도록 구조와 복원 절차를 남깁니다.
+
+**핵심 구성 요소 및 역할**
+- `tools/timetable_pdf_to_json.py`: `pdfplumber`로 교사별 주간시간표 PDF(1행 요일, 2행 교시, 3행~ 교사별 `반\n과목`)를 추출해 Firestore `timetable/base` 업로드용 JSON 생성
+- `admin/timetable-logic.js`: DOM 없는 순수 ES 모듈. `NEIS_NAME`(PDF 과목명 → 나이스 과목명), `EXCLUDE_WORDS`(교체 제외 과목), `computeWeek`(보정 > 나이스 > 기본 시간표 판정), `findSwapCandidates`(교체 후보·연강 수 계산) 담당
+- `admin/timetable.html`: 교사별 주간 시간표 조회, 교체 후보 탐색, 결보강 계획서 담기 및 `[기본 시간표 올리기]` UI (`NEIS_REFETCH_AFTER`로 당일 나이스 캐시 무효화 지원)
+- `admin/gyeolbogang.js` & `admin/gyeolbogang-template.hwpx`: `JSZip`으로 `.hwpx` 안의 `Contents/section0.xml`을 읽어 표1(기간/결강 교사·사유)과 표2(11칸 × 데이터 8줄, 초과 시 행 복제)를 채운 뒤 새 `.hwpx` 생성 *(재도입 시 양식 내 `2026학년도` 문구와 표 행·열 구조 변경 여부 확인 필요)*
+- **외부 연결 지점**: `admin/index.html`의 `#open-timetable-btn` 버튼 (`window.open("timetable.html", ...)`)과 `firestore.rules`의 `match /timetable/{docId}` 교사 전용 읽기/쓰기 규칙
+
+**Git 히스토리 기반 복원 방법**
+- 결보강 기능 최초 도입 커밋: `76a0a6e` (`Add a 결보강 plan to the timetable window that downloads the school form as hwpx`)
+- 기능 유지 상태 확인 커밋: `67039eb`
+- 삭제 직전 기준 커밋: *(추후 2027학년도 1학기 삭제 작업 시 해당 커밋 해시 기입)*
+
+```bash
+# 1. 삭제 직전 커밋에서 파일 복원 (커밋 해시는 위 기록 참고)
+git checkout <삭제_직전_커밋해시> -- \
+  admin/timetable.html admin/timetable-logic.js \
+  admin/gyeolbogang.js admin/gyeolbogang-template.hwpx \
+  tools/timetable_pdf_to_json.py
+
+# 2. 이후 수동 연결 작업
+# - admin/index.html 헤더에 [시간표 확인] 버튼(#open-timetable-btn) 및 클릭 핸들러 복원
+# - firestore.rules에 match /timetable/{docId} { allow read, write: if isTeacher(); } 추가 후 배포
+# - 새 학기 양식(gyeolbogang-template.hwpx 연도) 및 과목 규칙(NEIS_NAME, EXCLUDE_WORDS) 점검
+# - tools/timetable_pdf_to_json.py로 기본 시간표 JSON 생성 후 [기본 시간표 올리기] 실행
+```
